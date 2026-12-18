@@ -1,247 +1,195 @@
 ---
 name: pstack-pi
-description: "Pi runtime adapter for poteto-mode. Maps canonical pstack roles and lifecycle protocols to Pi-compatible task agents, batching, isolation, follow-ups, and durable result resources."
+description: "Pi + pi-subagents runtime adapter for pstack workflows. Translates Cursor task, role, model, transcript, question, and long-running conventions to the installed pi-subagents 0.90 tool schema."
 ---
 
 # pstack on Pi
 
-`poteto-mode` is the sole router. It selects the playbook, canonical role, step order, and lifecycle protocol. This adapter translates those choices to Pi-compatible runtimes. It never selects a playbook, repeats the playbook index, or changes a playbook gate.
+Use this adapter whenever a pstack skill mentions `Task`, `subagent_type`, `AskQuestion`, Cursor model slugs, Cursor paths, or Cursor-only features. Upstream pstack keeps Cursor names in its prose; this file defines their Pi meaning. The live `subagent` tool schema and `subagent({ action: "list" })` inventory always win when they differ from this reference.
 
-While this skill is active, its role map is the specific pstack execution contract. Generic host instructions remain valid outside pstack work.
+## Pi delegation prerequisite
 
-## Canonical role map
+Delegation comes from the maintained `pi-subagents` extension, not Pi's base install. Install it, restart Pi, and run `/subagents-doctor` (or `subagent({ action: "doctor" })`):
 
-Use the live host's configured names. This reference mapping targets OMP, a
-Pi-based runtime; other hosts must substitute their own names through the runtime
-contract.
-
-| Canonical role | Pi/OMP agent | Contract |
-|---|---|---|
-| `explorer` | `scout` | Read-only repository reconnaissance, trace reduction, narrow audits. |
-| `watcher` | `scout` | Observe one exact generation or external-state transition, then terminate. |
-| `planner` | `designer` | Technical planning, architecture, decomposition, sequencing, and non-visual design candidates. |
-| `designer` | `designer` | Visual, interaction, and product-design candidates. |
-| `reviewer` | `reviewer` | Independent code, protocol, behavioral, or security review. |
-| `researcher` | `librarian` | Source-verified external library, framework, API, protocol, or version research. |
-| `synthesizer` | `reviewer` | Cross-report synthesis, adjudication, and advisory judgment over frozen evidence. |
-| `implementer` | `task` | Bounded implementation or test changes with explicit write ownership. |
-| `owner` | `task` | One coupled multi-step implementation session retained through IRC follow-ups. |
-| `mechanical` | `sonic` | Fully specified low-judgment edits. Ambiguity returns to the root. |
-
-The reference OMP roster is closed:
-
-```text
-scout
-designer
-reviewer
-security-reviewer
-librarian
-task
-sonic
+```bash
+pi install npm:pi-subagents
 ```
 
-A canonically routed task item's `agent` value must be one of those bundled names. Canonical role labels and model aliases are not agent names.
+Pi must be 1.2.0 or newer. With the default `toolActivation: "auto"`, a fresh parent session may initially expose only the `subagents_enable` loader. When the current request or pstack instructions authorize delegation, call `subagents_enable({})`; the full `subagent` tool becomes available on the next model request. If neither `subagents_enable` nor `subagent` exists, report the missing extension instead of pretending children ran. `bg_wait` and `subagent_supervisor` do not require activation.
 
-`poteto-agent` and `comment-sicko` are custom compatibility agents for direct named seams in imported skills. A direct compatibility call may use that custom agent name; ordinary canonical routing never does.
+## Core translation
 
-### Planning distinction
+| Cursor concept | Pi + pi-subagents |
+| --- | --- |
+| `Task` tool or Task subagent | `subagent` tool from `pi-subagents` |
+| `subagent_type: generalPurpose` | Pick the purpose-built agent from the role table below. Never pass `subagent_type`. |
+| `subagent_type: "poteto-agent"` | `agent: "poteto-agent"` from this package |
+| `subagent_type: "comment-sicko"` | `agent: "comment-sicko"` from this package |
+| `readonly: true` | Use a read-only agent (`scout`, `researcher`, `evidence-auditor`, `reviewer`, `oracle`) and say in the brief not to edit files. |
+| `readonly: false` or agent mode | Use the normal purpose agent. If the child is only reviewing, still forbid edits in its brief. |
+| `run_in_background: true` | Omit `async`; pi-subagents runs in the background by default. |
+| `run_in_background: false` | Use `async: false` only when the current call cannot proceed without the result. |
+| `environment: "cloud"` | `worktree: true` with `options: { baseRef: "<named ref>" }`. Do not require a Cursor cloud agent. |
+| `environment: "local"` | Omit. Children inherit the project cwd unless `cwd` is set. |
+| `resume` | `subagent({ action: "resume", id, message })`; track the new run id returned. |
+| `file_attachments` | Put explicit paths in the standalone `task` brief. |
+| `model: "<cursor-slug>"` | Resolve the pstack role to a confirmed Pi `provider/id[:thinking]`; never pass a Cursor slug. |
+| `model: auto` or `inherit-parent` | Use `model: "inherit"` in agent overrides/frontmatter, or omit per-run `model` when the agent already inherits. |
+| `AskQuestion` | Use a structured question tool only when one is exposed; otherwise ask one focused question in normal chat. |
+| Open a todolist | Use Pi's planning/todo mechanism when available; otherwise keep a compact checklist in the reply or project decision trail. |
+| `~/.cursor/plugins/` skill lookup | Resolve skills inside this package's `skills/` directory. Never scan Cursor plugin paths. |
+| `~/.cursor/rules/pstack-models.mdc` | `.pstack/config.md` (or `$PSTACK_CONFIG`) plus `.pi/settings.json`; see Models. |
+| Current-workspace transcript directory | Use the host's history resource, an explicit transcript directory, or `$PSTACK_TRANSCRIPTS_DIR`. Never scan a vendor-global tree. |
+| Child transcript | `subagent({ action: "status", id, options: { view: "transcript", index?, lines } })`. |
 
-The imported warning about a built-in planning subagent describes a source-host mechanism that bypassed the skill contract. This Pi-compatible package has no bundled `plan` agent. Canonical `planner` work uses `designer` with a technical-planning brief and does not pass source-host subagent fields.
+## Roles and agents
 
-### Security review
+Use an agent name that `subagent({ action: "list" })` reports in the live session. Built-in pi-subagents agents map to canonical pstack roles as follows:
 
-Use `security-reviewer` for an independent security lane. Keep it read-only and separate from ordinary code review when both are required. A later `reviewer` session may synthesize frozen reports; it does not replace the primary security review.
+| Canonical pstack role | Default pi-subagents agent |
+| --- | --- |
+| `explorer`, `watcher` | `scout` |
+| `researcher` | `researcher` (use `evidence-auditor` to audit existing research claims) |
+| `implementer` | `worker`, or `poteto-agent` when a pstack playbook step explicitly asks for it |
+| `mechanical` | `worker` |
+| `reviewer` | `reviewer` |
+| `planner`, `designer`, `synthesizer` | `oracle` |
+| `owner` | `delegate` |
 
-## Task contract
+Package agents are part of the Pi integration:
 
-The root coordinator performs every `task` call through the host task facility. A child never calls `task`, starts another child, or asks the user directly. Put `Do not call task or start subagents` under `FORBIDDEN` in every child brief.
+- **`poteto-agent`** is the implementation delegate for playbook steps that upstream pstack addresses as `poteto-agent`. It must read the complete `poteto-mode` skill, playbook, and principles before working. Replacing it with generic `worker` drops that imposed reading contract.
+- **`comment-sicko`** is the read-only reviewer used by `no-comments`. Its keep list, deletion contract, and `MUST KILL` report are part of that workflow, so it is not interchangeable with generic `reviewer`.
 
-Children start without the parent conversation. Every prompt must stand alone. They receive the configured workspace, context files, skills, and approved plan resources supplied by the host.
+Both load through the package's `pi.subagents.agents` manifest entry. Inspect them with `subagent({ action: "get", agent: "poteto-agent" })` or `subagent({ action: "list", options: { search: "comment" } })`. Their model comes from `subagents.agentOverrides`; do not pass a Cursor model from agent prose.
 
-### One task
+For work not named by a routed skill, choose the narrowest suitable built-in agent instead of defaulting to one general-purpose role. A child starts without the parent conversation unless `options.context: "fork"` is explicitly justified; make every brief standalone. Children inherit repository instructions such as `AGENTS.md` by default, but they do not automatically receive Pi's discovered skill catalog (`inheritSkills` defaults to false). Pass absolute `SKILL.md` paths in the brief, or configure `skills` / `inheritSkills` on the agent when a child needs more.
 
-When the flat schema is active:
+## Launching work
+
+Single child:
 
 ```json
 {
-  "name": "parser-overflow-worker",
-  "agent": "task",
-  "task": "GOAL\n...\n\nROLE\n...\n\nSCOPE\n...\n\nCONTEXT\n...\n\nACCEPTANCE\n...\n\nVERIFY\n...\n\nTIMEBOX\n...\n\nFORBIDDEN\n...\n\nREPORT\n...\n\nSTANDING\n...",
-  "isolated": true
+  "agent": "worker",
+  "task": "GOAL\n...\n\nSCOPE\n...\n\nACCEPTANCE\n...\n\nVERIFY\n...\n\nFORBIDDEN\n...\n\nREPORT\n...",
+  "label": "parser-fix",
+  "worktree": true,
+  "options": { "context": "fresh", "baseRef": "HEAD" }
 }
 ```
 
-When batch mode is active, use a one-item `tasks[]` call instead of inventing a per-call batch switch.
-
-Use `isolated: true` for a writer that needs a dedicated worktree. Read the returned isolation metadata and verify the patch, branch, or applied change the host reports. Use a non-isolated session for a long-lived owner that must accept follow-ups in the same workspace.
-
-### Batched panel
-
-Use one batch call for independent participants:
+Parallel panel without a script:
 
 ```json
 {
-  "context": "Shared immutable repository, base SHA, artifacts, constraints, and verification context.",
-  "tasks": [
-    {
-      "name": "candidate-a",
-      "agent": "designer",
-      "task": "Standalone brief for architecture candidate A.",
-      "isolated": false
-    },
-    {
-      "name": "candidate-b",
-      "agent": "designer",
-      "task": "Standalone brief for architecture candidate B.",
-      "isolated": false
-    }
-  ]
+  "workflow": "parallel",
+  "args": {
+    "tasks": [
+      {
+        "agent": "reviewer",
+        "task": "Standalone correctness review brief with frozen diff and base SHA.",
+        "label": "correctness-review",
+        "model": "provider/model-id:high"
+      },
+      {
+        "agent": "reviewer",
+        "task": "Standalone test-coverage review brief over the same frozen diff.",
+        "label": "tests-review"
+      }
+    ]
+  },
+  "options": { "context": "fresh" }
 }
 ```
 
-Each `name` is unique. `context` contains common immutable material. Each item still names its exact role, slice, acceptance criteria, verification, forbidden work, and report contract.
+`workflow: "parallel"` is a packaged named resource. Its `args.tasks` items accept `agent`, `task`, `cwd`, `model`, and `label`; they do not take a per-item `worktree`. For parallel writers needing different worktrees or for conditional fanout, use a workflow script with `runs.all` and `worktree: true` per child:
 
-Start every participant in one batch before consuming any verdict. Separate writers with isolated workspaces or disjoint output paths. Freeze candidate artifacts before starting reviewers. Freeze reviewer reports before starting a separate synthesizer session.
+````markdown
+```js workflow
+return runs.all([
+  { key: "api", agent: "worker", task: "Implement the API brief", worktree: true },
+  { key: "ui", agent: "worker", task: "Implement the UI brief", worktree: true }
+]);
+```
+````
 
-### Background completion and follow-ups
+Then call `subagent({ workflow: true, async: true, ... })` in the same reply. Legacy top-level `subagent({ tasks: [...] })`, `parallel`, and `chain` call shapes are not supported by 0.90 unless the user disabled workflow scripts. Use `subagent({ action: "validate", workflow: true })` to check a workflow script before launching.
 
-Background task results arrive through the host's async result delivery. Record the returned job and agent identifiers. The preview may be truncated.
+Useful fields:
 
-- Read the full result from `agent://<id>`.
-- Read the session transcript from `history://<id>` when the report is incomplete, ambiguous, or suspicious.
-- Use `hub` with `op: "jobs"` to inspect jobs and `op: "wait"` with `ids` to wait for specific job IDs.
-- Use `hub` with `op: "list"` to inspect peers and `op: "send"` with `to` for one in-scope correction, answer, authorization, or next coupled phase.
-- Use `hub` with `op: "cancel"` and exact job `ids` for stale, superseded, or scope-breaching work.
-- A follow-up to a parked session revives the same session when the host reports that capability.
-- Never steer a reviewer toward a preferred conclusion.
-- Use only operations exposed by the live `hub` schema. Do not invent lifecycle operations.
-- Ignore duplicate terminal deliveries and reject stale artifact generations.
+- `label`: short 2-4 word name for status rows and completion notices.
+- `cwd`: explicit project directory when the child should not inherit the session cwd.
+- `options.context`: `fresh` or `fork`. Use `fresh` for reviewers and normally for workers; use `fork` only when the skill requires inherited conversation.
+- `worktree`: one isolated clean checkout for a writer; specify the starting ref with `options.baseRef`. A top-level workflow `worktree: true` gives each child a worktree unless the child sets `worktree: false`.
+- `model`: a confirmed `provider/id[:off|minimal|low|medium|high|xhigh|max]` for a one-off role or race arm. `thinking` belongs in agent frontmatter/overrides, not dispatch.
+- `async`: omit for background work; `false` blocks the call.
+- Skills select at agent configuration (`skills`, `inheritSkills`) or by pointing the task brief at absolute `SKILL.md` paths. There is no per-run `options.skill` field in 0.90.
+- Workflow named resources: `parallel` for independent children, `review`, and `run-ci`; a string containing `/` is a script path, and `workflow: true` uses the reply's `js workflow` block.
 
-A task result is evidence, not completion. The root inspects the artifact and runs verification.
+Do not invent fields such as `subagent_type`, `readonly`, `environment`, `run_in_background`, `file_attachments`, top-level `tasks`, top-level `context`, or Cursor model aliases. Pi rejects undeclared fields.
 
-## Brief shape
+## Discovery, status, and control actions
 
-A dispatch is forbidden until its brief contains:
+All lifecycle management goes through `subagent` actions (or `subagent_supervisor` for answering child questions). Prefer these exact shapes:
 
-**GOAL**  
-One-sentence outcome executable by a stranger.
+- **Activate**: `subagents_enable({})` when a fresh session exposes the loader instead of `subagent`. It grants no delegation authority by itself; the user, project instructions, or active pstack playbook must authorize child launches.
+- **Discover**: `subagent({ action: "list" })`, optional `options: { search, agentScope, capabilities }`; `subagent({ action: "get", agent })` describes one agent; `subagent({ action: "models" })` / `{ action: "models", agent }` shows resolved models; `subagent({ action: "doctor" })` checks the extension.
+- **Track**: background results arrive as completion notices and wake the parent. Record returned run ids and labels. `subagent({ action: "status" })` lists runs and waiting child questions; `{ action: "status", options: { view: "fleet" } }` shows active runs; `{ action: "status", id }` inspects one run.
+- **Inspect transcript**: `subagent({ action: "status", id, options: { view: "transcript", index, lines } })` tails a child's live output or saved transcript (`lines` capped at 500). Use it when a report is incomplete or suspicious.
+- **Wait**: the wait tool is `bg_wait` by default (config `waitTool.name` may rename it; use the live name). `bg_wait({ id })` keeps the call open until that run changes; use `stopOnAttention: false` for run-to-completion. There is no `{ all: true }` call shape. Prefer native completion notices; ordinary async children do not need a wait subscription.
+- **Steer**: `subagent({ action: "steer", id, message, options: { mode: "steer" | "follow_up" | "auto", index? } })` redirects a running async run. The receipt means delivery/acceptance, not model compliance.
+- **Resume**: `subagent({ action: "resume", id, message, options: { index? } })` continues a paused, completed, or failed run from its saved session and returns a new run id. Stopped runs cannot be resumed. A live async run must use `steer`.
+- **Interrupt or stop**: `subagent({ action: "interrupt", id })` pauses a run so it can be resumed. `subagent({ action: "stop", id })` ends it permanently; add `childId` to stop one child of a multi-child run, or `options: { drain: true }` to stop a live workflow from starting more children. Stop works on current-session top-level async runs; foreground and nested targets use interrupt/status rules from the live schema.
+- **Supervisor replies**: children ask through `contact_supervisor`; questions arrive in the session notice and `status`. List waiting questions with `subagent_supervisor({ action: "pending" })` and answer with `subagent_supervisor({ action: "reply", replyTo, message })`, using the id from the notice/status.
 
-**ROLE**  
-The canonical role, mapped OMP agent, authority, and expected stance.
+Never claim a child, completion, or transcript result exists unless the tool returned it. A child result is evidence; inspect the artifact and run verification at the root.
 
-**SCOPE**  
-Writable and non-writable paths, exact slice or race arm, worktree and branch where applicable, and every output path. State the one-writer assignment.
+## Protocols in Pi terms
 
-**CONTEXT**  
-Repository root, relevant source paths, base SHA, frozen artifacts, active skill and playbook paths, settled assumptions, and known gotchas.
+- **Bounded session**: activate if needed, launch one child, record its label and run id, let background completion wake the parent, inspect status/transcript if needed, send at most an in-scope `steer` while running or a `resume` follow-up after pause/completion, then verify the artifact at the root.
+- **Panel**: for independent participants without isolation differences, use one `subagent({ workflow: "parallel", args: { tasks: [...] } })` call with a `label` per item and frozen shared context. For worktree-isolated writers, use one workflow script with `runs.all` and per-child `worktree: true`. Track by labels and run ids, not arrival order. Wait for required children through completion notices or `bg_wait` and inspect any missing/stale runs. Freeze candidate artifacts before starting fresh reviewers; keep implementers, reviewers, and synthesizers in separate runs.
+- **Long-lived owner**: launch one background `delegate` or named owner agent, record the run id, and continue that same child with `steer` while it runs or `resume` after it pauses/completes (update the stored id to the resumed id). Do not start a sibling owner for the same unit.
+- **One-shot watcher**: launch one background `scout` with exact branch, head SHA, generation, watched predicate, stop predicate, and timebox. Let it report one meaningful event and terminate; discard reports from stale generations and `stop` superseded watchers.
 
-**ACCEPTANCE**  
-Checkable observable outcomes, one per line.
+Children do not normally spawn grandchildren. pi-subagents applies its own recursion guard and strips parent-only orchestration instructions; keep the brief's `FORBIDDEN` clause explicit: do not call `subagent` or start children.
 
-**VERIFY**  
-Exact commands, fixtures, runtime probes, comparison baselines, environment requirements, and known false-positive or false-negative risks.
+## Models and configuration
 
-**TIMEBOX**  
-A rough cap. At the cap, return partial evidence and stop instead of broadening scope.
+Model choice and agent choice are separate:
 
-**FORBIDDEN**  
-At minimum: no child task calls; no subagent spawning; no out-of-scope fixes; no unrequested migrations; no shared-path edits outside ownership; no merge; no direct user questions; no completion claim without executed verification.
+- `pi --list-models` lists models available to this Pi session. `subagent({ action: "models" })` reports the live agent/model resolution. The `subagent` dispatch `model` field accepts a concrete `provider/id` (with optional `:thinking` suffix) only when the registry can resolve it; an unknown or ambiguous model fails with closest matches.
+- Persistent defaults live in the project's `.pi/settings.json` under `subagents.agentOverrides.<agent>.model` and optional `.thinking`. Preserve unrelated JSON keys. `/subagents-models` reports the live mapping.
+- Per-role pstack choices live in `$PSTACK_CONFIG` when set, otherwise `.pstack/config.md`. The file records one line per upstream pstack role and includes a `# budget` line. Resolve the role to its recorded model and thinking level for that launch; do not apply a role line to an unrelated agent.
+- When multiple pstack roles share one agent, put the role's choice in the per-run `model` field (`provider/id:thinking`) and use `agentOverrides` only for the shared default.
+- Exact upstream role labels currently include `feature, refactoring`, `bug-fix`, `perf-issue`, `hillclimb`, `judgment and prose`, `arena runners`, `arena cross-judge pool`, `swarm workers`, and `interrogate reviewers`. Retired roles from old configs are ignored.
+- Never pass Cursor slugs such as `claude-opus-5-5-*`, `claude-fable-*`, `gemini-*`, or `grok-*` to `subagent.model`. Replace with detected Pi model ids or omit the field.
+- `inherit-parent` / `auto` means the child runs on the parent model: write `model: "inherit"` in agent frontmatter or `agentOverrides.<name>.model`, or omit a per-run model when the agent already inherits. `thinking` is an agent setting (`agentOverrides.<name>.thinking`) and is ignored on dispatch in 0.90; encode thinking as a `:level` suffix on the per-run model or in the agent's thinking setting.
+- Custom package agents have no frontmatter model. Configure them through `agentOverrides.poteto-agent` and `agentOverrides.comment-sicko`.
 
-**REPORT**  
-Require `PASS | ISSUES | BLOCKED`, semantic session name, branch and exact SHAs where applicable, verdict and evidence, changed files or artifacts, actual verification commands and results, deviations, unresolved risks, and parent actions.
+If `pi-subagents` is unavailable, stop delegation and report the capability gap. pstack workflows still work on the single active Pi model, but panels, children, and per-role model selection are unavailable. Do not write role assignments that look active when no child runtime exists.
 
-**STANDING**  
-Copy the active playbook's standing policy text verbatim when it supplies one.
+## Cursor-only features on Pi
 
-## Canonical protocols
+Pi has no Cursor Automations, routines, webhook sender keys, `update_state`, `SendToUser`, `secret-request`, Cursor Bugbot service, or Cursor cloud-agent dashboard. The external `cursor-team-kit` plugin (`/deslop`, `control-ui`, `control-cli`) is not shipped by pstack or guaranteed on Pi.
 
-### Bounded session
+When an upstream step needs one of these:
 
-1. Author one standalone brief.
-2. Start one task with the mapped agent.
-3. Record its semantic name, agent ID, job ID, role, scope, isolation mode, base SHA, and expected artifact.
-4. Consume the async result when delivered.
-5. Read `agent://<id>`; inspect `history://<id>` when needed.
-6. Send one IRC correction only within the same unit.
-7. Inspect the artifact and independently run the promised verification.
-8. Accept the unit only after the parent verifies the reported output.
+1. Do not invent a tool call or pretend the capability exists.
+2. Emit one line: `Skipped on Pi: <step>. <reason>.`
+3. Use the nearest pstack-local equivalent when the workflow can continue: `unslop` for prose cleanup before commit, `no-comments` before review, a project verification skill or direct terminal/browser verification for UI/CLI proof, and the `authoring-a-skill` playbook for skill authoring.
+4. If a later step depends on an unavailable output, leave a named placeholder and continue only with work that does not require it.
 
-A role or unit change requires a fresh task.
+A skill whose entire purpose is Cursor-only (for example `make-bot-ui`) must stop after the skip line and explain that the workflow is unavailable on Pi.
 
-### Panel
+## Paths and skills
 
-1. Partition independent slices or race arms with one task per participant.
-2. Start every participant in one batch before consuming any result.
-3. Track participants by semantic name and identifiers, never arrival order.
-4. Wait for every required result through `hub` `op: "wait"`, or cancel it explicitly through `hub` `op: "cancel"`.
-5. Ignore duplicate terminal delivery.
-6. Freeze implementation artifacts, branches, head SHAs, reports, and hashes.
-7. Start every independent reviewer in a new batch only after the candidates are frozen.
-8. Freeze verdicts before starting a separate `reviewer` when synthesis is needed.
-9. Treat synthesis as advice. The root selects and verifies.
-
-Do not mix implementers, reviewers, or synthesizers in one session. Do not let reviewers race a moving head.
-
-### Long-lived owner
-
-1. Start one non-isolated `task` session with the complete owner brief.
-2. Record its agent ID and reuse it. Do not start a sibling owner for the same unit.
-3. The owner works only in its assigned branch and paths and never starts children.
-4. Send a `hub` `op: "send"` follow-up only for the next coupled phase, an in-scope correction, an answer resolved from evidence, or explicit authorization.
-5. Require a terminal report at each verification boundary.
-6. Independently verify the boundary before authorizing the next phase.
-7. Stand down on ownership violation, stale generation, or terminal scope breach.
-
-### One-shot watcher
-
-1. Start one background `scout` task.
-2. Put the exact branch, head SHA, generation, watched predicate, stop predicate, and timebox in the brief.
-3. Require one meaningful event and a terminal report.
-4. Discard a report whose generation no longer matches.
-5. Start a fresh watcher for each new generation.
-6. Stand down when the stop predicate is met or the work is superseded.
-
-A watcher observes. It does not fix, merge, authorize, or silently follow a changed head.
-
-## Interactions and decisions
-
-Children resolve uncertainty from source, standing policy, frozen evidence, or the brief. Otherwise they use the safest reversible interpretation and report the assumption, or return `BLOCKED` with the exact missing decision and evidence gathered.
-
-The root resolves a child question and sends the answer through `hub` `op: "send"` to the existing agent. Ask the user only for genuine product preference, unavailable authority, or an irreversible action not covered by standing orders.
-
-## Ownership and verification
-
-- One writer per branch, worktree, mutable state, and output path.
-- Separate sessions own implementation, review, judgment, and synthesis.
-- A task stays inside its assigned unit and role.
-- Isolate concurrent writers unless their outputs are structurally disjoint.
-- A worker's report never verifies its own work.
-- Record branch, base SHA, and exact head SHA or artifact generation.
-- Prefer behavioral proof over type-check-only evidence.
-- A new commit, restack, conflict resolution, or applied patch creates a new generation that voids the prior verdict.
-- Judges and synthesizers advise. The root owns selection, user interaction, external writes, merges, deletion, and final truth.
-- Claim model independence only from returned resolved-model and fallback metadata.
-
-## Model routing
-
-OMP resolves a task agent through its current settings, including `modelRoles`, `task.agentModelOverrides`, the agent definition, and normal fallback. Agent selection and model selection are separate decisions.
-
-Do not put a `model` field in a task item. Do not use a model alias as the `agent` value. Configure routing through the installed OMP settings and report the actual resolved model when independence matters.
-
-Recommended role aliases:
-
-| OMP agent | Recommendation |
-|---|---|
-| `scout` | `@smol` |
-| `designer` | `@designer` |
-| `reviewer` | `@advisor` |
-| `security-reviewer` | `@advisor` |
-| `librarian` | `@smol` |
-| `task` | `@task` or a stronger implementation role |
-| `sonic` | `@tiny` or `@smol` |
-
-These are recommendations, not task payload fields.
+- Invoke a pstack skill by the name Pi exposes, usually `/skill:<name>` or `$name`, or point the agent at the package's `skills/<name>/SKILL.md`.
+- Relative links in this package resolve inside `skills/`. When a brief points a child at a skill, pass the absolute path so it does not guess a plugin root; child agents are narrow and do not auto-load a skill catalog unless `inheritSkills` or `skills` is configured.
+- Do not assume `~/.cursor/...` exists or write to vendor-specific home directories.
+- The optional pstack config path is `$PSTACK_CONFIG`; otherwise `.pstack/config.md` in the current project.
+- Follow Pi's own project trust and permissions. Never bypass them to make a child write outside its assigned scope.
 
 ## Writing
 
-Apply `unslop` to every reply, brief, report, review, task dispatch, commit message, and agent-facing edit.
+Apply `unslop` to replies, briefs, reports, reviews, task dispatches, commit messages, and agent-facing edits.

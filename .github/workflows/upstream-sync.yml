@@ -16,7 +16,7 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Check out package
         uses: actions/checkout@v4
@@ -26,7 +26,7 @@ jobs:
         with:
           node-version: 22
 
-      - name: Apply safe upstream update
+      - name: Apply upstream update
         run: node scripts/sync-upstream.mjs --apply
 
       - name: Verify package
@@ -41,8 +41,10 @@ jobs:
       - name: Test bundled scripts
         run: |
           bun install --cwd skills/poteto-mode/scripts --frozen-lockfile
-          bun test orch watch-pr
+          (cd skills/poteto-mode/scripts && bun test watch-pr)
           bunx tsc --project skills/poteto-mode/scripts/watch-pr/tsconfig.json --noEmit --strict
+          npm install --prefix skills/statechart/scripts --no-package-lock --no-audit --no-fund
+          npm test --prefix skills/statechart/scripts
 
       - name: Open update pull request
         uses: peter-evans/create-pull-request@v7
@@ -52,7 +54,8 @@ jobs:
           body: |
             Automated update from the pinned authoritative Cursor pstack source.
 
-            The updater preserves OMP-owned adapters and fails before writing when
-            upstream changes a protected portability adaptation.
+            The updater syncs upstream skills and agents, applies deterministic
+            Pi adaptation and local overlays, removes upstream-deleted files, and
+            advances the lock and managed skill inventory.
           branch: automation/upstream-pstack
           delete-branch: true

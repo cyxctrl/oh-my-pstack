@@ -1,7 +1,7 @@
 {
   "name": "pstack-pi",
-  "version": "0.14.3-pi.1",
-  "description": "Portable pstack engineering workflows for Codex, Pi-based runtimes, OpenCode, Claude Code, and other Agent Skills hosts.",
+  "version": "0.15.51-pi.0",
+  "description": "Portable pstack engineering workflows for Codex, Pi, OpenCode, Claude Code, and other Agent Skills hosts.",
   "author": {
     "name": "pstack contributors"
   },
@@ -21,7 +21,6 @@
     "claude-code",
     "codex",
     "opencode",
-    "omp",
     "pi"
   ],
   "skills": "./skills/"
