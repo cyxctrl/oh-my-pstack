@@ -44,7 +44,7 @@ pi install npm:pi-subagents
 ```
 
 pi-subagents requires Pi 1.2.0 or newer. Restart Pi and run
-`/subagents-doctor`. The extension provides the `subagent` tool and built-in
+`/subagents-doctor`. The extension provides the `subagent` and `subagent_*` tools and built-in
 `scout`, `researcher`, `evidence-auditor`, `worker`, `reviewer`, `oracle`, and
 `delegate` agents. This package adds `poteto-agent` and `comment-sicko` through
 its Pi manifest. Native Pi alone does not include subagents.
@@ -101,9 +101,9 @@ delegation, Pi lifecycle actions, model routing, or Cursor-to-Pi translation.
 
 All hosts share the imported skill content. `pstack-pi` defines the Pi adapter:
 it maps canonical roles to live pi-subagents agents, translates Cursor task
-fields to `subagent` calls, documents `subagent` actions and lifecycle tools
-such as `bg_wait` / `subagent_supervisor` / `subagents_enable`, and states
-which Cursor-only features must be reported as skipped on Pi.
+fields to `subagent` calls, documents the nine pi-subagents tools (`subagent`,
+`subagent_agents`, `subagent_status`, `subagent_wait`, and the rest), and
+states which Cursor-only features must be reported as skipped on Pi.
 
 ## First-time setup
 

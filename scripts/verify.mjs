@@ -201,13 +201,9 @@ const forbidden = [
   { label: "@task", test: /@task\b/u },
   { label: "modelRoles", test: /modelRoles/u },
   { label: "task.agentModelOverrides", test: /task\.agentModelOverrides/u },
-  { label: "subagent_agents", test: /\bsubagent_agents\b/u },
-  { label: "subagent_status", test: /\bsubagent_status\b/u },
-  { label: "subagent_wait", test: /\bsubagent_wait\b/u },
-  { label: "subagent_steer", test: /\bsubagent_steer\b/u },
-  { label: "subagent_resume", test: /\bsubagent_resume\b/u },
-  { label: "subagent_stop", test: /\bsubagent_stop\b/u },
-  { label: "subagent_reply", test: /\bsubagent_reply\b/u },
+  { label: "subagents_enable", test: /\bsubagents_enable\b/u },
+  { label: "bg_wait", test: /\bbg_wait\b/u },
+  { label: "subagent_supervisor", test: /\bsubagent_supervisor\b/u },
 ];
 const scannedFiles = [
   ...markdownFiles,

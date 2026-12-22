@@ -21,26 +21,31 @@ criteria, verification command, forbidden scope, and report format.
 
 - Delegation comes from the maintained `pi-subagents` extension, not Pi's base
   install. Install it with `pi install npm:pi-subagents`, restart Pi, and check
-  `/subagents-doctor` or `subagent({ action: "doctor" })`.
-- With dynamic tool activation, call `subagents_enable({})` when a fresh
-  session exposes only the loader; the `subagent` tool becomes available on the
-  following model request. `bg_wait` and `subagent_supervisor` remain available.
-- The extension's management actions live on `subagent`: `list`, `get`,
-  `models`, `status` (including transcript view), `steer`, `resume`, `stop`,
-  `interrupt`, `doctor`. Answers to child `contact_supervisor` questions use
-  `subagent_supervisor({ action: "pending" | "reply" })`. Pressing waits use
-  the `bg_wait` tool, which config may rename.
+  `/subagents-doctor`.
+- pi-subagents 0.91 declares nine small tools — `subagent`, `subagent_agents`,
+  `subagent_status`, `subagent_steer`, `subagent_resume`, `subagent_stop`,
+  `subagent_wait`, `subagent_reply`, and `subagent_workflow` — plus
+  `contact_supervisor`. A session that starts with codemode on declares only
+  `subagent` and `subagent_wait` directly; its scripts call the other seven,
+  and `subagent_workflow` is absent when `disabledFeatures` lists
+  `workflow-scripts`.
+- `subagent` only starts children. Use `subagent_agents` to discover agents,
+  `subagent_status` for runs, child questions and transcripts,
+  `subagent_steer` to redirect a running run, `subagent_resume` to continue a
+  paused or finished one, `subagent_stop` to end or interrupt runs,
+  `subagent_wait` when the current turn needs the result, `subagent_reply` to
+  answer child `contact_supervisor` questions, and `subagent_workflow` for
+  JavaScript workflows.
 - Built-in agents are `scout`, `researcher`, `evidence-auditor`, `worker`,
   `reviewer`, `oracle`, and `delegate`. This package adds `poteto-agent` and
   `comment-sicko` through its Pi manifest.
 - Model defaults live in `.pi/settings.json` under
   `subagents.agentOverrides`; per-role pstack choices live in
   `$PSTACK_CONFIG` or `.pstack/config.md`. Confirm the live mapping with
-  `/subagents-models` or `subagent({ action: "models" })`.
-- `subagent({ action: "status", id, options: { view: "transcript" } })` reads
-  child transcripts. Current-workspace transcript work uses a host history
-  resource, an explicit directory, or `$PSTACK_TRANSCRIPTS_DIR`; never scan a
-  global vendor tree.
+  `/subagents-models` and `pi --list-models`.
+- `subagent_status({ id, view: "transcript" })` reads child transcripts.
+  Current-workspace transcript work uses a host history resource, an explicit
+  directory, or `$PSTACK_TRANSCRIPTS_DIR`; never scan a global vendor tree.
 
 ## Other hosts
 

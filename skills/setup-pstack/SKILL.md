@@ -15,23 +15,19 @@ Never write to a vendor-specific home directory.
 ## Prerequisites
 
 1. Confirm Pi is 1.2.0 or newer and the `pi-subagents` extension is installed.
-   With the default `toolActivation: "auto"`, a fresh session may initially
-   expose only the `subagents_enable` loader. If `subagent` is absent but
-   `subagents_enable` exists, call `subagents_enable({})` and continue when the
-   full `subagent` tool appears on the next model request. If neither exists,
-   stop after reporting:
+   pi-subagents 0.91 declares its subagent tools directly (a session that
+   starts with codemode on declares only `subagent` and `subagent_wait`, and
+   scripts call the rest). If no subagent tool exists, stop after reporting:
    `Skipped on Pi: role model setup. pi-subagents is not installed.`
    Tell the user to run `pi install npm:pi-subagents`, restart Pi, and run
    `/subagents-doctor`.
-2. Once the tool exists, call `subagent({ action: "list" })` (use
-   `options: { search }` when filtering) and confirm the agents used below are
-   visible. Use `subagent({ action: "get", agent })` for one agent and
-   `subagent({ action: "doctor" })` or `/subagents-doctor` when setup looks
-   wrong.
+2. Call `subagent_agents({})` (use `{ search }` when filtering) and confirm the
+   agents used below are visible. Use `subagent_agents({ agent })` for one
+   agent and `/subagents-doctor` when setup looks wrong.
 3. Detect models with `pi --list-models` in the project shell and
-   `subagent({ action: "models" })` for the live agent/model resolution. Use
-   concrete `provider/model-id` values only from that live inventory plus the
-   live `subagent` schema. Never copy a Cursor slug from pstack prose or guess a
+   `/subagents-models` for the live agent/model resolution. Use concrete
+   `provider/model-id` values only from that live inventory plus the live
+   `subagent` schema. Never copy a Cursor slug from pstack prose or guess a
    model id.
 4. The extension supplies delegation; this setup only chooses pstack's model
    and thinking policy. It does not create models, permissions, or agents.
@@ -135,7 +131,7 @@ what the user approved.
 
 Then merge Pi agent defaults into the project's `.pi/settings.json`, preserving
 every unrelated key. Set the model and thinking for the built-in and package
-agents that actually exist in `subagent({ action: "list" })`. Use this default
+agents that actually exist in `subagent_agents({})`. Use this default
 mapping unless the user chose different agents:
 
 | pstack role | Pi agent override |
@@ -181,7 +177,7 @@ Pi settings from OpenCode or another host session.
 
 ### 5. Confirm live mapping
 
-Run `/subagents-models` or `subagent({ action: "models" })` and inspect the
+Run `/subagents-models` and inspect the
 reported agents and models. If the mapping does not match the files just
 written, fix the config before finishing. Tell the user:
 
