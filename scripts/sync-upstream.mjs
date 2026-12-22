@@ -18,6 +18,7 @@ import { tmpdir } from "node:os";
 
 const ADAPTER_MARKER = "<!-- pstack-pi-adapter -->";
 const ADAPTER_PATH = "skills/pstack-pi/SKILL.md";
+const OTHER_HOST = /\bClaude Code\b|\bCodex\b|\bOpenCode\b|\boh-my-pi\b|\bOMP\b/u;
 const TEXT_EXTENSIONS = new Set([
   ".md", ".markdown", ".txt", ".json", ".jsonc", ".js", ".mjs", ".cjs",
   ".ts", ".tsx", ".jsx", ".sh", ".bash", ".yaml", ".yml", ".toml",
@@ -51,6 +52,14 @@ function toPosix(value) {
 function isLocalPath(dest, lock) {
   return (lock.localPrefixes ?? []).some(
     (prefix) => dest === prefix.replace(/\/$/u, "") || dest.startsWith(prefix),
+  );
+}
+
+function isExcluded(dest, lock) {
+  return (lock.excludedPrefixes ?? []).some((entry) =>
+    entry.endsWith("/")
+      ? dest.startsWith(entry)
+      : dest === entry || dest.startsWith(`${entry}/`),
   );
 }
 
@@ -136,14 +145,39 @@ function transformAgent(dest, source) {
   return next;
 }
 
+function stripOtherHosts(dest, source) {
+  const eol = source.includes("\r\n") ? "\r\n" : "\n";
+  if (dest === "docs/guide/01-setup.md") {
+    const pattern = /^In Claude Code,.*(?:\r?\n){2}/mu;
+    if (!pattern.test(source)) {
+      throw new Error(`${dest}: expected Claude Code install paragraph was not found`);
+    }
+    return source.replace(pattern, "");
+  }
+  if (dest === "skills/poteto-help/SKILL.md") {
+    const pattern = /^pstack is built for Cursor[\s\S]*?may not work there\.(?:\r?\n){2}/mu;
+    if (!pattern.test(source)) {
+      throw new Error(`${dest}: expected other-host paragraphs were not found`);
+    }
+    return source.replace(
+      pattern,
+      `This package adapts pstack to Pi with \`pi-subagents\`. The [pstack-pi adapter](../pstack-pi/SKILL.md) maps the Cursor names, and a step that needs a Cursor-only feature, such as Bugbot or Automations, is skipped with a one-line note.${eol}${eol}`,
+    );
+  }
+  return source;
+}
+
 export function transformFile(dest, source) {
   let next = source;
   if (dest.endsWith(".md")) {
     next = canonicalSkillName(dest, next);
     if (dest.startsWith("agents/")) {
       next = transformAgent(dest, next);
-    } else if (HOST_MECHANISM.test(source)) {
-      next = injectAdapter(dest, next);
+    } else {
+      next = stripOtherHosts(dest, next);
+      if (HOST_MECHANISM.test(source)) {
+        next = injectAdapter(dest, next);
+      }
     }
     validateAdapted(dest, source, next);
   }
@@ -173,6 +207,9 @@ export function validateAdapted(dest, source, output) {
     }
   } else if (HOST_MECHANISM.test(source) && !output.includes(ADAPTER_MARKER)) {
     throw new Error(`${dest}: host mechanism present without Pi adapter marker`);
+  }
+  if (OTHER_HOST.test(output)) {
+    throw new Error(`${dest}: non-Pi host mention remains`);
   }
 }
 
@@ -298,8 +335,8 @@ async function applyUpdate(lock, sourceRoot, commit, dryRun) {
     for (const sourceFile of await filesUnder(sourceDirectory)) {
       const rel = toPosix(relative(sourceDirectory, sourceFile));
       const dest = posix.join(mapping.destination, rel);
+      if (isLocalPath(dest, lock) || isExcluded(dest, lock)) continue;
       upstreamDestinations.add(dest);
-      if (isLocalPath(dest, lock)) continue;
       const skillMatch = dest.match(/^skills\/([^/]+)\//u);
       if (skillMatch) managedSkills.add(skillMatch[1]);
       planned.set(dest, await readPlannedFile(sourceFile, dest));
@@ -310,7 +347,7 @@ async function applyUpdate(lock, sourceRoot, commit, dryRun) {
   if (overlayRoot) {
     for (const overlayFile of await filesUnder(overlayRoot)) {
       const dest = toPosix(relative(overlayRoot, overlayFile));
-      if (isLocalPath(dest, lock)) continue;
+      if (isLocalPath(dest, lock) || isExcluded(dest, lock)) continue;
       const plannedFile = await readPlannedFile(overlayFile, dest);
       if (!dest.endsWith(".md")) {
         planned.set(dest, plannedFile);

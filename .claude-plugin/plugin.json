@@ -1,9 +1,0 @@
-{
-  "name": "pstack-pi",
-  "description": "Portable pstack engineering workflows for Pi, Claude Code, OpenCode, Codex, and other Agent Skills hosts.",
-  "author": {
-    "name": "pstack contributors"
-  },
-  "version": "0.15.51-pi.0",
-  "license": "MIT"
-}

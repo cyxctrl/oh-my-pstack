@@ -172,8 +172,7 @@ different models, the agent override is only that agent's default: the adapter
 passes the selected role's `provider/model-id:thinking` per launch from
 `.pstack/config.md`.
 
-Do not create `.pi/settings.json` keys for hosts other than Pi, and do not write
-Pi settings from OpenCode or another host session.
+Write only Pi project configuration: never create settings for another host.
 
 ### 5. Confirm live mapping
 

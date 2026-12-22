@@ -1,8 +1,7 @@
 # oh-my-pstack
 
 Portable, rigorous engineering workflows for Pi with
-[pi-subagents](https://pi.dev/packages/pi-subagents), plus Agent Skills hosts
-such as Claude Code, Codex, and OpenCode.
+[pi-subagents](https://pi.dev/packages/pi-subagents).
 
 `oh-my-pstack` is a portable port of the original
 [Cursor pstack](https://github.com/cursor/plugins/tree/main/pstack). It tracks
@@ -19,8 +18,7 @@ and a repeatable upstream sync pipeline.
   Pi host.
 - Package-level custom agents `poteto-agent` and `comment-sicko`, exposed to
   pi-subagents through the Pi package manifest.
-- Native package metadata for Pi, Claude Code, and Codex, plus OpenCode setup
-  guidance.
+- Native Pi package metadata for skills and pi-subagents agents.
 - Daily upstream synchronization that opens a verified pull request.
 
 The original Cursor repository is the content authority. Local differences are
@@ -28,8 +26,6 @@ limited to Pi configuration, `skills/pstack-pi/`, the `setup-pstack` overlay,
 and deterministic adaptation applied during sync.
 
 ## Install
-
-### Pi
 
 Install the public GitHub package:
 
@@ -61,45 +57,12 @@ For local development, load the checkout's skills directly:
 pi --skill /path/to/oh-my-pstack/skills
 ```
 
-### Claude Code and Codex
-
-Clone or download the repository, then add it through the host's local plugin
-workflow. Claude Code reads `.claude-plugin/plugin.json`; Codex reads
-`.codex-plugin/plugin.json`. If plugin installation is unavailable, point the
-host's Agent Skills configuration at the repository's `skills/` directory.
-These hosts use their own subagent surfaces; the Pi tool mapping in `pstack-pi`
-is specific to Pi + pi-subagents.
-
-### OpenCode
-
-OpenCode natively loads Agent Skills from `.opencode/skills/` in a project or
-`~/.config/opencode/skills/` globally. Copy the skills into one of those
-discovery directories:
-
-```bash
-git clone https://github.com/cyxctrl/oh-my-pstack.git \
-  ~/.local/share/oh-my-pstack
-mkdir -p ~/.config/opencode/skills
-cp -R ~/.local/share/oh-my-pstack/skills/. ~/.config/opencode/skills/
-```
-
-To update, pull the repository and repeat the copy:
-
-```bash
-git -C ~/.local/share/oh-my-pstack pull --ff-only
-cp -R ~/.local/share/oh-my-pstack/skills/. ~/.config/opencode/skills/
-```
-
-For project-local installation, copy into `.opencode/skills/` instead.
-OpenCode's native primary and subagent agents are the delegation surface; keep
-model choices in its `opencode.json` or `opencode.jsonc`.
-
 ## Quick start
 
 Start substantial work with `poteto-mode`. Use `pstack-pi` when a workflow needs
 delegation, Pi lifecycle actions, model routing, or Cursor-to-Pi translation.
 
-All hosts share the imported skill content. `pstack-pi` defines the Pi adapter:
+`pstack-pi` defines the Pi adapter:
 it maps canonical roles to live pi-subagents agents, translates Cursor task
 fields to `subagent` calls, documents the nine pi-subagents tools (`subagent`,
 `subagent_agents`, `subagent_status`, `subagent_wait`, and the rest), and
@@ -148,11 +111,12 @@ The updater:
 1. Fetches the latest upstream revision and its pinned baseline.
 2. Copies upstream pstack skills, Benny skills, and custom agents.
 3. Applies minimal deterministic adaptation: canonical skill names, Pi adapter
-   injection for files containing Cursor host mechanisms, and safe agent
-   frontmatter cleanup.
+   injection for files containing Cursor host mechanisms, other-host text
+   removal, and safe agent frontmatter cleanup.
 4. Applies local overlays from `overlays/` (currently `setup-pstack`).
-5. Deletes files the upstream removed since the pinned baseline, while
-   preserving local-only paths such as `skills/pstack-pi/` and local additions.
+5. Deletes files the upstream removed since the pinned baseline, including
+   paths listed in `excludedPrefixes`, while preserving local-only paths such as
+   `skills/pstack-pi/` and local additions.
 6. Validates transformations before writing, then updates the lock and managed
    skill inventory.
 7. Runs verification, updater tests, and bundled script tests.
@@ -195,7 +159,7 @@ bindings.
 ## Host contract
 
 Read `skills/pstack-pi/SKILL.md` before using pstack on Pi, and
-`skills/pstack-pi/references/runtime.md` for the host-neutral contract. They
+`skills/pstack-pi/references/runtime.md` for the Pi runtime contract. They
 define canonical roles, pi-subagents tools and fields, configuration paths,
 transcript handling, interaction fallbacks, skipped Cursor-only features, and
 verification ownership.

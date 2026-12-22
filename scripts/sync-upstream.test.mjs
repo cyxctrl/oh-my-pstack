@@ -44,6 +44,31 @@ test("transformFile canonicalizes skill names, injects the adapter, and cleans a
   assert.match(agent, /With no path, stop before any other work and tell your parent\./u);
 });
 
+test("transformFile strips other-host documentation and keeps Pi guidance", () => {
+  const help = transformFile(
+    "skills/poteto-help/SKILL.md",
+    "---\nname: Poteto Help\ndescription: test\n---\n\nUse a Task subagent call.\n\npstack is built for Cursor, and it also installs in Claude Code with \`/plugin marketplace add cursor/plugins\`, then \`/plugin install pstack@cursor-plugins\`. There, each command takes a \`pstack:\` prefix, such as \`/pstack:poteto-mode\`. The [Claude Code adapter](../../docs/harness/claude-code.md) maps the Cursor names, and a step that needs a Cursor-only feature, such as Bugbot or Automations, is skipped with a one-line note.\n\nOther tools can read the skills, because they use the Agent Skills format. But most workflow skills, including \`/poteto-mode\`, \`/how\`, and \`/teach\`, spawn Cursor subagents, some with per-role models, and Custom Modes and \`/loop\` are Cursor features, so those parts may not work there.\n\nAfter.\n",
+  );
+  assert.doesNotMatch(help, /Claude Code|Codex|OpenCode/u);
+  assert.doesNotMatch(help, /Other tools can read the skills/u);
+  assert.match(help, /\[pstack-pi adapter\]\(\.\.\/pstack-pi\/SKILL\.md\)/u);
+  assert.match(help, /<!-- pstack-pi-adapter -->/u);
+
+  const setup = transformFile(
+    "docs/guide/01-setup.md",
+    "# Setup\n\nBefore.\n\nIn Claude Code, run \`/plugin marketplace add cursor/plugins\`. The [Claude Code adapter](../harness/claude-code.md) covers the other differences.\n\nAfter.\n",
+  );
+  assert.doesNotMatch(setup, /Claude Code|harness\/claude-code/u);
+  assert.match(setup, /Before\.\n\nAfter\./u);
+});
+
+test("transformFile fails closed when another host mention remains", () => {
+  assert.throws(
+    () => transformFile("docs/guide/new.md", "# Guide\n\nInstall in Claude Code.\n"),
+    /non-Pi host mention remains/u,
+  );
+});
+
 test("transformFile fails closed when required skill frontmatter is missing", () => {
   assert.throws(
     () => transformFile("skills/new-skill/SKILL.md", "# Missing frontmatter\n"),
@@ -76,10 +101,15 @@ test("apply syncs additions, updates, deletions, agents, overlays, modes, and lo
       join(source, "pstack/agents/poteto-agent.md"),
       "---\nname: poteto-agent\ndescription: baseline\n---\n\nOld.\n",
     );
+    await write(
+      join(source, "pstack/docs/harness/claude-code.md"),
+      "# Claude Code harness\n",
+    );
     execFileSync("chmod", ["755", join(source, "pstack/skills/blast-radius/run.sh")]);
     git(source, ["init", "-q", "-b", "main"]);
     git(source, ["config", "user.email", "test@example.invalid"]);
     git(source, ["config", "user.name", "pstack test"]);
+    git(source, ["config", "core.excludesfile", "/dev/null"]);
     git(source, ["add", "."]);
     git(source, ["commit", "-q", "-m", "baseline"]);
     const baseline = git(source, ["rev-parse", "HEAD"]);
@@ -105,6 +135,10 @@ test("apply syncs additions, updates, deletions, agents, overlays, modes, and lo
     await write(
       join(source, "pstack/skills/pstack-pi/SKILL.md"),
       "---\nname: pstack-pi\ndescription: upstream collision\n---\n",
+    );
+    await write(
+      join(source, "pstack/docs/harness/other-host.md"),
+      "# Other host harness\n",
     );
     git(source, ["add", "-A"]);
     git(source, ["commit", "-q", "-m", "update"]);
@@ -135,6 +169,10 @@ test("apply syncs additions, updates, deletions, agents, overlays, modes, and lo
       "---\nname: setup-pstack\ndescription: overlay\n---\n\nLocal setup.\n",
     );
     await write(
+      join(target, "docs/harness/claude-code.md"),
+      "# stale harness\n",
+    );
+    await write(
       join(target, "upstream.lock.json"),
       `${JSON.stringify({
         repository: "https://github.com/cursor/plugins.git",
@@ -142,10 +180,12 @@ test("apply syncs additions, updates, deletions, agents, overlays, modes, and lo
         path: "pstack",
         commit: baseline,
         localPrefixes: ["skills/pstack-pi/"],
+        excludedPrefixes: ["docs/harness/"],
         overlayRoot: "overlays",
         sourceRoots: [
           { source: "pstack/skills", destination: "skills" },
           { source: "pstack/agents", destination: "agents" },
+          { source: "pstack/docs", destination: "docs" },
         ],
         managedSkills: [],
       }, null, 2)}\n`,
@@ -185,6 +225,8 @@ test("apply syncs additions, updates, deletions, agents, overlays, modes, and lo
     const agent = await readFile(join(target, "agents/poteto-agent.md"), "utf8");
     assert.doesNotMatch(agent, /^is_background:|^model:/mu);
     assert.doesNotMatch(agent, /~\/\.cursor/u);
+    await assert.rejects(stat(join(target, "docs/harness/claude-code.md")));
+    await assert.rejects(stat(join(target, "docs/harness/other-host.md")));
     const scriptStat = await stat(join(target, "skills/blast-radius/run.sh"));
     assert.equal(scriptStat.mode & 0o111, 0o111);
 

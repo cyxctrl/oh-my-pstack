@@ -1,7 +1,7 @@
 {
   "name": "pstack-pi",
   "version": "0.15.51-pi.0",
-  "description": "Portable pstack engineering workflows and Agent Skills for Pi, Claude Code, Codex, OpenCode, and other Agent Skills hosts.",
+  "description": "Portable pstack engineering workflows and skills for Pi with pi-subagents.",
   "type": "module",
   "keywords": [
     "pi-package",
@@ -16,9 +16,6 @@
     "tdd",
     "verification",
     "orchestration",
-    "claude-code",
-    "codex",
-    "opencode",
     "pi",
     "workflow",
     "subagents"
@@ -43,8 +40,6 @@
     "README.md",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",
-    ".claude-plugin",
-    ".codex-plugin",
     "upstream.lock.json"
   ],
   "scripts": {

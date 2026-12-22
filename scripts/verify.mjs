@@ -23,8 +23,6 @@ async function readJson(path) {
 
 const upstreamLock = await readJson(join(root, "upstream.lock.json"));
 const packageManifest = await readJson(join(root, "package.json"));
-const claudeManifest = await readJson(join(root, ".claude-plugin", "plugin.json"));
-const codexManifest = await readJson(join(root, ".codex-plugin", "plugin.json"));
 
 const localSkillPrefixes = (upstreamLock?.localPrefixes ?? [])
   .filter((prefix) => prefix.startsWith("skills/"))
@@ -127,7 +125,7 @@ for (const agent of ["poteto-agent", "comment-sicko"]) {
     }
     for (const key of ["model", "is_background", "tools"]) {
       if (new RegExp(`^${key}:`, "mu").test(frontmatter)) {
-        failures.push(`${relative(root, path)} contains Cursor/OMP-only frontmatter field ${key}`);
+        failures.push(`${relative(root, path)} contains unsupported frontmatter field ${key}`);
       }
     }
   } catch {
@@ -155,8 +153,8 @@ if (packageManifest) {
     "pstack",
     "agent-skills",
     "coding-agent",
-    "claude-code",
-    "codex",
+    "pi",
+    "subagents",
   ];
   if (packageManifest.name !== "pstack-pi") {
     failures.push("package.json does not use the pstack-pi package name");
@@ -170,12 +168,6 @@ if (packageManifest) {
   if (requiredKeywords.some((keyword) => !packageManifest.keywords?.includes(keyword))) {
     failures.push("package.json is missing discoverability keywords");
   }
-}
-if (claudeManifest && claudeManifest.name !== "pstack-pi") {
-  failures.push(".claude-plugin/plugin.json does not use the pstack-pi name");
-}
-if (codexManifest && (codexManifest.name !== "pstack-pi" || codexManifest.skills !== "./skills/")) {
-  failures.push(".codex-plugin/plugin.json has incorrect package identity or skills path");
 }
 if (upstreamLock) {
   if (
@@ -191,16 +183,11 @@ if (upstreamLock) {
 }
 
 const forbidden = [
+  { label: "Claude Code", test: /\bClaude Code\b/u },
+  { label: "Codex", test: /\bCodex\b/u },
+  { label: "OpenCode", test: /\bOpenCode\b/u },
+  { label: "oh-my-pi", test: /\boh-my-pi\b/u },
   { label: "OMP", test: /\bOMP\b/u },
-  { label: "orchestrate-omp", test: /orchestrate-omp/u },
-  { label: "agent://", test: /agent:\/\//u },
-  { label: "history://", test: /history:\/\//u },
-  { label: "@smol", test: /@smol\b/u },
-  { label: "@tiny", test: /@tiny\b/u },
-  { label: "@advisor", test: /@advisor\b/u },
-  { label: "@task", test: /@task\b/u },
-  { label: "modelRoles", test: /modelRoles/u },
-  { label: "task.agentModelOverrides", test: /task\.agentModelOverrides/u },
   { label: "subagents_enable", test: /\bsubagents_enable\b/u },
   { label: "bg_wait", test: /\bbg_wait\b/u },
   { label: "subagent_supervisor", test: /\bsubagent_supervisor\b/u },
@@ -211,8 +198,6 @@ const scannedFiles = [
   join(root, "THIRD_PARTY_NOTICES.md"),
   join(root, "package.json"),
   join(root, "upstream.lock.json"),
-  join(root, ".claude-plugin", "plugin.json"),
-  join(root, ".codex-plugin", "plugin.json"),
   join(root, ".github", "workflows", "upstream-sync.yml"),
 ];
 for (const path of new Set(scannedFiles)) {
@@ -226,6 +211,15 @@ for (const path of new Set(scannedFiles)) {
     if (token.test.test(source)) {
       failures.push(`${relative(root, path)} contains forbidden legacy runtime binding ${token.label}`);
     }
+  }
+}
+
+for (const removed of [".claude-plugin/plugin.json", ".codex-plugin/plugin.json", "docs/harness/claude-code.md"]) {
+  try {
+    await stat(join(root, removed));
+    failures.push(`${removed} must not exist; this package supports only Pi and pi-subagents`);
+  } catch {
+    // Expected absent.
   }
 }
 

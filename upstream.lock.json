@@ -6,6 +6,9 @@
   "localPrefixes": [
     "skills/pstack-pi/"
   ],
+  "excludedPrefixes": [
+    "docs/harness/"
+  ],
   "overlayRoot": "overlays",
   "sourceRoots": [
     {
